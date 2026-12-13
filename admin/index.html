@@ -58,6 +58,7 @@
   <h1>Not an admin</h1>
   <p class="meta">This account is signed in, but it is not on the admin list yet. In the Firebase console open <b>Firestore Database</b>, create a collection <code>admins</code>, and add a document whose ID is this UID (any field, e.g. <code>ok = true</code>):</p>
   <p><code id="uid"></code></p>
+  <p class="err" id="why"></p>
   <p><button class="btn ghost" id="out1">Sign out</button> <button class="btn" id="retry">I added it, try again</button></p>
 </div>
 
@@ -94,9 +95,10 @@ onAuthStateChanged(auth, async u => {
   me = u;
   ["login","denied","app"].forEach(i => $(i).classList.add("hide"));
   if (!u) { $("login").classList.remove("hide"); return; }
-  let admin = false;
-  try { admin = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
-  if (!admin) { $("uid").textContent = u.uid; $("denied").classList.remove("hide"); return; }
+  let admin = false, why = "";
+  try { admin = (await getDoc(doc(db, "admins", u.uid))).exists(); if (!admin) why = "The document admins/" + u.uid + " was not found. Check the Document ID matches exactly (no spaces)."; }
+  catch (e) { why = e.code === "permission-denied" ? "permission-denied: the new rules are not published yet. Open Firebase → Firestore → Rules, paste the latest firestore.rules and press Publish." : (e.code || e.message); }
+  if (!admin) { $("uid").textContent = u.uid; $("why").textContent = why; $("denied").classList.remove("hide"); return; }
   $("who").textContent = u.email; $("app").classList.remove("hide"); drawTabs(); show(tab);
 });
 $("signin").onclick = async () => {
