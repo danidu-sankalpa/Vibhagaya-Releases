@@ -88,7 +88,7 @@ const CONTENT = {
   teachers: { title: "Teachers", fields: [["name","Name"],["subject","Subject"],["bio","About","area"],["bannerUrl","Banner image link (Cloudinary)"],["photoUrl","Photo link (Cloudinary)"],["facebook","Facebook link"],["youtube","YouTube link"]], head: d => d.name, sub: d => d.subject, img: d => d.photoUrl || d.bannerUrl },
   papers:   { title: "Papers",   fields: [["title","Title (e.g. 2023 G.C.E. A/L Examination)"],["category","Type","select",["past","model","province"]],["level","Level","select",["Both","O/L","A/L"]],["subject","Subject (same spelling as in the app)"],["year","Year"],["note","Details (e.g. Paper I · Paper II · Marking scheme)"],["teacher","Teacher (model papers, optional)"],["place","Place or province (optional)"],["pdfUrl","PDF link (Google Drive share link, or R2)"]], head: d => d.title, sub: d => [d.category, d.level, d.subject, d.year].filter(Boolean).join(" · ") }
 };
-const TABS = [["home","Overview"],["reports","Reports"],["msgs","Help messages"],["users","Students"],["news","News"],["teachers","Teachers"],["papers","Papers"]];
+const TABS = [["home","Overview"],["reports","Reports"],["msgs","Help messages"],["users","Students"],["community","Community"],["news","News"],["teachers","Teachers"],["papers","Papers"]];
 let tab = "home", me = null;
 
 onAuthStateChanged(auth, async u => {
@@ -125,6 +125,7 @@ async function show(k) {
     if (k === "reports") return await reports();
     if (k === "msgs") return await msgs();
     if (k === "users") return await users();
+    if (k === "community") return await community();
     return await content(k);
   } catch (e) { failed(e); }
 }
@@ -162,6 +163,12 @@ async function users() {
   view(`<h2>Students (${rows.length})</h2><input id="q" placeholder="Search name or @username" style="margin-bottom:12px"><div class="card" id="list"></div>`);
   const draw = f => { $("list").innerHTML = rows.filter(p => (p.username + " " + p.name).toLowerCase().includes(f.toLowerCase())).map(p => `<div class="row"><div class="grow"><b>${esc(p.name)}</b> <span class="chip">@${esc(p.username)}</span><div class="meta">${p.lastSeen ? "last seen " + when(p.lastSeen) : "last seen hidden / never"}<br>${esc(p.id)}</div></div></div>`).join("") || `<span class="meta">No one found.</span>`; };
   draw(""); $("q").oninput = e => draw(e.target.value);
+}
+
+async function community() {
+  const s = await getDocs(query(collection(db, "community"), orderBy("at", "desc"), limit(100)));
+  view(`<h2>Community (latest ${s.size})</h2><div class="card">${s.size ? s.docs.map(d => { const m = d.data(); return `<div class="row"><div class="grow"><b>${m.anon ? "Anonymous chit" : esc(m.name) + " @" + esc(m.username)}</b><div>${esc(m.text)}</div><div class="meta">${when(m.at)}</div></div><button class="btn danger sm" data-del="${d.id}">Delete</button></div>`; }).join("") : `<span class="meta">No messages yet.</span>`}</div>`);
+  $("view").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (confirm("Delete this message for everyone?")) { await deleteDoc(doc(db, "community", b.dataset.del)); community(); } });
 }
 
 async function content(k) {
