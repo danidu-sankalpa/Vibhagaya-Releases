@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lernex Admin</title>
+<style>
+  :root { --bg:#0b0b0c; --card:#161618; --card2:#1f1f22; --text:#f4f4f5; --sub:#9a9aa1; --line:#2a2a2e; --red:#e91840; --green:#2fbf71; --amber:#f5a524; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  button, input, textarea, select { font:inherit; color:inherit; }
+  .wrap { max-width:980px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:18px; margin:0 0 12px; }
+  .top { display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(11,11,12,.92); backdrop-filter:blur(8px); z-index:5; }
+  .logo { width:34px; height:34px; border-radius:10px; background:var(--red); display:grid; place-items:center; font-weight:800; }
+  .grow { flex:1; }
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding:12px 16px; max-width:980px; margin:0 auto; scrollbar-width:none; }
+  .tab { white-space:nowrap; padding:9px 16px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--sub); cursor:pointer; font-weight:600; }
+  .tab.on { background:var(--text); color:#000; border-color:var(--text); }
+  .card { background:var(--card); border-radius:18px; padding:16px; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-bottom:12px; }
+  .stat { background:var(--card); border-radius:18px; padding:16px; }
+  .stat b { font-size:30px; display:block; } .stat span { color:var(--sub); font-size:13px; }
+  .row { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .row img { width:56px; height:56px; border-radius:12px; object-fit:cover; background:var(--card2); }
+  .meta { color:var(--sub); font-size:13px; word-break:break-word; }
+  .btn { border:0; border-radius:999px; padding:10px 18px; background:var(--red); color:#fff; font-weight:700; cursor:pointer; }
+  .btn.ghost { background:var(--card2); color:var(--text); } .btn.sm { padding:7px 14px; font-size:13px; }
+  .btn.danger { background:#3a1218; color:#ff6b81; }
+  label { display:block; color:var(--sub); font-size:13px; margin:12px 0 4px; }
+  input, textarea, select { width:100%; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:11px 13px; outline:none; }
+  input:focus, textarea:focus { border-color:var(--red); }
+  textarea { min-height:90px; resize:vertical; }
+  .login { max-width:380px; margin:12vh auto 0; }
+  .err { color:#ff6b81; margin-top:10px; font-size:14px; } .ok { color:var(--green); }
+  .chip { display:inline-block; padding:3px 10px; border-radius:999px; background:var(--card2); font-size:12px; color:var(--sub); }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:flex-end; justify-content:center; z-index:20; }
+  .modal.on { display:flex; } .sheet { background:var(--card); width:100%; max-width:560px; max-height:92vh; overflow:auto; border-radius:24px 24px 0 0; padding:20px; }
+  @media (min-width:700px) { .modal { align-items:center; } .sheet { border-radius:24px; } }
+  .hide { display:none !important; } code { background:var(--card2); padding:2px 6px; border-radius:6px; word-break:break-all; }
+</style>
+</head>
+<body>
+
+<div id="login" class="wrap login hide">
+  <div class="logo" style="width:56px;height:56px;border-radius:16px;font-size:26px;margin-bottom:18px">L</div>
+  <h1>Lernex Admin</h1>
+  <p class="meta">Sign in with your admin account.</p>
+  <label>Email</label><input id="email" type="email" autocomplete="username">
+  <label>Password</label><input id="pass" type="password" autocomplete="current-password">
+  <p><button class="btn" id="signin" style="width:100%">Sign in</button></p>
+  <div id="loginErr" class="err"></div>
+</div>
+
+<div id="denied" class="wrap login hide">
+  <h1>Not an admin</h1>
+  <p class="meta">This account is signed in, but it is not on the admin list yet. In the Firebase console open <b>Firestore Database</b>, create a collection <code>admins</code>, and add a document whose ID is this UID (any field, e.g. <code>ok = true</code>):</p>
+  <p><code id="uid"></code></p>
+  <p><button class="btn ghost" id="out1">Sign out</button> <button class="btn" id="retry">I added it, try again</button></p>
+</div>
+
+<div id="app" class="hide">
+  <div class="top"><div class="logo">L</div><div class="grow"><b>Lernex Admin</b><div class="meta" id="who"></div></div><button class="btn ghost sm" id="out2">Sign out</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="wrap" id="view"></div>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, deleteDoc, query, orderBy, limit, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp({ apiKey: "AIzaSyBMg9p3oSOHEcvqFPuYTqfxWHqWYgeDdyk", authDomain: "lernex-7028f.firebaseapp.com", projectId: "lernex-7028f" });
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const when = ms => ms ? new Date(ms).toLocaleString() : "";
+const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
+
+// what the admin can edit: each one is a Firestore collection the app reads
+const CONTENT = {
+  news:     { title: "News",     fields: [["title","Title"],["body","Text","area"],["imageUrl","Image link (Cloudinary)"],["link","Read-more link"]], head: d => d.title, sub: d => d.body, img: d => d.imageUrl },
+  teachers: { title: "Teachers", fields: [["name","Name"],["subject","Subject"],["bio","About","area"],["bannerUrl","Banner image link (Cloudinary)"],["photoUrl","Photo link (Cloudinary)"],["facebook","Facebook link"],["youtube","YouTube link"]], head: d => d.name, sub: d => d.subject, img: d => d.photoUrl || d.bannerUrl },
+  papers:   { title: "Papers",   fields: [["title","Title"],["category","Type","select",["past","model","provincial"]],["subject","Subject"],["year","Year"],["pdfUrl","PDF link (Cloudflare R2)"]], head: d => d.title, sub: d => [d.category, d.subject, d.year].filter(Boolean).join(" · ") }
+};
+const TABS = [["home","Overview"],["reports","Reports"],["msgs","Help messages"],["users","Students"],["news","News"],["teachers","Teachers"],["papers","Papers"]];
+let tab = "home", me = null;
+
+onAuthStateChanged(auth, async u => {
+  me = u;
+  ["login","denied","app"].forEach(i => $(i).classList.add("hide"));
+  if (!u) { $("login").classList.remove("hide"); return; }
+  let admin = false;
+  try { admin = (await getDoc(doc(db, "admins", u.uid))).exists(); } catch (e) {}
+  if (!admin) { $("uid").textContent = u.uid; $("denied").classList.remove("hide"); return; }
+  $("who").textContent = u.email; $("app").classList.remove("hide"); drawTabs(); show(tab);
+});
+$("signin").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); }
+  catch (e) { $("loginErr").textContent = "Email or password is wrong"; }
+};
+$("pass").addEventListener("keydown", e => { if (e.key === "Enter") $("signin").click(); });
+$("out1").onclick = $("out2").onclick = () => signOut(auth);
+$("retry").onclick = () => location.reload();
+
+function drawTabs() {
+  $("tabs").innerHTML = TABS.map(([k, n]) => `<button class="tab ${k === tab ? "on" : ""}" data-k="${k}">${n}</button>`).join("");
+  $("tabs").querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.k; drawTabs(); show(tab); });
+}
+const view = html => { $("view").innerHTML = html; };
+const loading = () => view(`<div class="card meta">Loading…</div>`);
+const failed = e => view(`<div class="card"><b>Could not load.</b><div class="err">${esc(e.code || e.message)}</div><p class="meta">If this says permission-denied, publish the latest <code>firestore.rules</code> in the Firebase console.</p></div>`);
+
+async function show(k) {
+  loading();
+  try {
+    if (k === "home") return await home();
+    if (k === "reports") return await reports();
+    if (k === "msgs") return await msgs();
+    if (k === "users") return await users();
+    return await content(k);
+  } catch (e) { failed(e); }
+}
+
+async function count(name) { try { return (await getCountFromServer(collection(db, name))).data().count; } catch (e) { return "–"; } }
+
+async function home() {
+  const names = [["users","Accounts"],["profiles","With @username"],["reports","Open reports"],["helpMessages","Help messages"],["news","News posts"],["teachers","Teachers"],["papers","Papers"]];
+  const nums = await Promise.all(names.map(n => count(n[0])));
+  view(`<h2>Overview</h2><div class="grid">${names.map((n, i) => `<div class="stat"><b>${nums[i]}</b><span>${n[1]}</span></div>`).join("")}</div>
+  <div class="card"><b>Privacy</b><p class="meta">Chats, friend lists and each student's practice results are private to the students. This panel can only see account basics, reports, help messages and the content you publish.</p></div>`);
+}
+
+async function nameOf(uid) {
+  try { const d = await getDoc(doc(db, "profiles", uid)); return d.exists() ? "@" + (d.data().username || "?") + " (" + (d.data().name || "") + ")" : uid; } catch (e) { return uid; }
+}
+
+async function reports() {
+  const s = await getDocs(query(collection(db, "reports"), orderBy("at", "desc"), limit(100)));
+  const rows = await Promise.all(s.docs.map(async d => { const r = d.data(); return { id: d.id, r, by: await nameOf(r.by), target: await nameOf(r.target) }; }));
+  view(`<h2>Reports (${rows.length})</h2><div class="card">${rows.length ? rows.map(x => `<div class="row"><div class="grow"><b>${esc(x.r.reason)}</b><div class="meta">against ${esc(x.target)}<br>by ${esc(x.by)} · ${when(x.r.at)}</div></div><button class="btn danger sm" data-del="${x.id}">Resolve</button></div>`).join("") : `<span class="meta">No reports. 🎉</span>`}</div>`);
+  $("view").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (confirm("Mark as resolved (deletes the report)?")) { await deleteDoc(doc(db, "reports", b.dataset.del)); reports(); } });
+}
+
+async function msgs() {
+  const s = await getDocs(query(collection(db, "helpMessages"), limit(100)));
+  const rows = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.createdAt?.seconds ?? b.createdAt ?? 0).localeCompare(String(a.createdAt?.seconds ?? a.createdAt ?? 0)));
+  view(`<h2>Help messages (${rows.length})</h2><div class="card">${rows.length ? rows.map(m => `<div class="row"><div class="grow"><b>${esc(m.subject || "(no subject)")}</b><div>${esc(m.message || m.body || "")}</div><div class="meta">${esc(m.email || m.name || "")}</div></div><button class="btn danger sm" data-del="${m.id}">Delete</button></div>`).join("") : `<span class="meta">Nothing here.</span>`}</div>`);
+  $("view").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (confirm("Delete this message?")) { await deleteDoc(doc(db, "helpMessages", b.dataset.del)); msgs(); } });
+}
+
+async function users() {
+  const s = await getDocs(query(collection(db, "profiles"), limit(300)));
+  const rows = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.username).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  view(`<h2>Students (${rows.length})</h2><input id="q" placeholder="Search name or @username" style="margin-bottom:12px"><div class="card" id="list"></div>`);
+  const draw = f => { $("list").innerHTML = rows.filter(p => (p.username + " " + p.name).toLowerCase().includes(f.toLowerCase())).map(p => `<div class="row"><div class="grow"><b>${esc(p.name)}</b> <span class="chip">@${esc(p.username)}</span><div class="meta">${p.lastSeen ? "last seen " + when(p.lastSeen) : "last seen hidden / never"}<br>${esc(p.id)}</div></div></div>`).join("") || `<span class="meta">No one found.</span>`; };
+  draw(""); $("q").oninput = e => draw(e.target.value);
+}
+
+async function content(k) {
+  const C = CONTENT[k];
+  const s = await getDocs(query(collection(db, k), limit(200)));
+  const rows = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  view(`<div style="display:flex;align-items:center;margin-bottom:12px"><h2 class="grow" style="margin:0">${C.title} (${rows.length})</h2><button class="btn" id="add">+ Add</button></div>
+  <div class="card">${rows.length ? rows.map(d => `<div class="row">${C.img && safeUrl(C.img(d)) ? `<img src="${esc(safeUrl(C.img(d)))}" alt="">` : ""}<div class="grow"><b>${esc(C.head(d))}</b><div class="meta">${esc((C.sub(d) || "").slice(0, 140))}</div></div><button class="btn ghost sm" data-e="${d.id}">Edit</button></div>`).join("") : `<span class="meta">Nothing yet. Tap “+ Add”.</span>`}</div>`);
+  $("add").onclick = () => edit(k, null);
+  $("view").querySelectorAll("[data-e]").forEach(b => b.onclick = () => edit(k, rows.find(r => r.id === b.dataset.e)));
+}
+
+function edit(k, d) {
+  const C = CONTENT[k];
+  $("sheet").innerHTML = `<h2>${d ? "Edit" : "Add"} · ${C.title}</h2>` + C.fields.map(([f, label, type, opts]) =>
+    `<label>${label}</label>` + (type === "area" ? `<textarea data-f="${f}">${esc(d?.[f])}</textarea>` : type === "select" ? `<select data-f="${f}">${opts.map(o => `<option ${d?.[f] === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : `<input data-f="${f}" value="${esc(d?.[f])}">`)).join("") +
+    `<div class="err" id="fe"></div><div style="display:flex;gap:8px;margin-top:18px"><button class="btn" id="save">Save</button><button class="btn ghost" id="cancel">Cancel</button><span class="grow"></span>${d ? `<button class="btn danger" id="del">Delete</button>` : ""}</div>`;
+  $("modal").classList.add("on");
+  const close = () => $("modal").classList.remove("on");
+  $("cancel").onclick = close; $("modal").onclick = e => { if (e.target === $("modal")) close(); };
+  $("save").onclick = async () => {
+    const data = {}; $("sheet").querySelectorAll("[data-f]").forEach(i => data[i.dataset.f] = i.value.trim());
+    for (const f of C.fields) if (/Url$/.test(f[0]) && data[f[0]] && !safeUrl(data[f[0]])) { $("fe").textContent = "Links must start with https://"; return; }
+    if (!C.head(data)) { $("fe").textContent = "Fill in the first field"; return; }
+    try {
+      if (d) await setDoc(doc(db, k, d.id), { ...data, createdAt: d.createdAt || Date.now(), updatedAt: Date.now() });
+      else await addDoc(collection(db, k), { ...data, createdAt: Date.now() });
+      close(); content(k);
+    } catch (e) { $("fe").textContent = e.code || e.message; }
+  };
+  if (d) $("del").onclick = async () => { if (confirm("Delete this?")) { await deleteDoc(doc(db, k, d.id)); close(); content(k); } };
+}
+</script>
+</body>
+</html>
