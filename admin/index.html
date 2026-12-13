@@ -84,9 +84,9 @@ const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
 
 // what the admin can edit: each one is a Firestore collection the app reads
 const CONTENT = {
-  news:     { title: "News",     fields: [["title","Title"],["body","Text","area"],["imageUrl","Image link (Cloudinary)"],["link","Read-more link"]], head: d => d.title, sub: d => d.body, img: d => d.imageUrl },
+  news:     { title: "News",     fields: [["title","Title"],["category","Category","select",["Exams","Schools","Scholarships","Technology","Other"]],["body","Text (first line is the short summary)","area"],["imageUrl","Image link (Cloudinary)"],["author","Written by (optional)"]], head: d => d.title, sub: d => d.body, img: d => d.imageUrl },
   teachers: { title: "Teachers", fields: [["name","Name"],["subject","Subject"],["bio","About","area"],["bannerUrl","Banner image link (Cloudinary)"],["photoUrl","Photo link (Cloudinary)"],["facebook","Facebook link"],["youtube","YouTube link"]], head: d => d.name, sub: d => d.subject, img: d => d.photoUrl || d.bannerUrl },
-  papers:   { title: "Papers",   fields: [["title","Title"],["category","Type","select",["past","model","provincial"]],["subject","Subject"],["year","Year"],["pdfUrl","PDF link (Cloudflare R2)"]], head: d => d.title, sub: d => [d.category, d.subject, d.year].filter(Boolean).join(" · ") }
+  papers:   { title: "Papers",   fields: [["title","Title (e.g. 2023 G.C.E. A/L Examination)"],["category","Type","select",["past","model","province"]],["level","Level","select",["Both","O/L","A/L"]],["subject","Subject (same spelling as in the app)"],["year","Year"],["note","Details (e.g. Paper I · Paper II · Marking scheme)"],["teacher","Teacher (model papers, optional)"],["place","Place or province (optional)"],["pdfUrl","PDF link (Cloudflare R2, https)"]], head: d => d.title, sub: d => [d.category, d.level, d.subject, d.year].filter(Boolean).join(" · ") }
 };
 const TABS = [["home","Overview"],["reports","Reports"],["msgs","Help messages"],["users","Students"],["news","News"],["teachers","Teachers"],["papers","Papers"]];
 let tab = "home", me = null;
